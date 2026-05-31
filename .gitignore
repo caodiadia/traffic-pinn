@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# 大文件 / 可再生成（另一台 clone 后运行 setup 脚本即可）
+outputs/
+*.pt
+data/**/SiouxFalls_*.tntp
+data/**/network.npz
+data/**/train.npz
+data/**/val.npz
+data/**/test.npz
+
+# 两本 PDF 体积大（~50MB），各电脑本地放一份即可，不推 GitHub
+Dynamic Travel Choice Models.pdf
+Dynamic Urban Transportation Network Models.pdf
+动态-研究方向与难易评估.pdf
+
+# 系统 / 编辑器
+.DS_Store
+.claude/
+.cursor/
