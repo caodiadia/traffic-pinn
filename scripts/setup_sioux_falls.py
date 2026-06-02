@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--n-test", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--no-download", action="store_true")
+    parser.add_argument("--target-gap", type=float, default=1e-3)
     args = parser.parse_args()
 
     print("Loading Sioux Falls network...")
@@ -32,7 +33,7 @@ def main():
     print(f"  nodes={net.n_nodes}, links={net.n_links}, total OD={net.base_od.sum():.1f}")
 
     print("Baseline FW on base OD...")
-    base = solve_ue(net, net.base_od, max_iter=500, target_gap=1e-4)
+    base = solve_ue(net, net.base_od, max_iter=500, target_gap=args.target_gap)
     print(f"  rel_gap={base.rel_gap:.2e}, iter={base.n_iter}, time={base.wall_time:.3f}s")
 
     rng = np.random.default_rng(args.seed)
@@ -43,7 +44,7 @@ def main():
         print(f"Generating {split} ({count} samples)...")
         for i in range(count):
             od = perturb_od_matrix(net.base_od, rng)
-            res = solve_ue(net, od, max_iter=500, target_gap=1e-4)
+            res = solve_ue(net, od, max_iter=500, target_gap=args.target_gap)
             ods.append(od_to_vector(od))
             flows.append(res.flow.astype(np.float32))
             if (i + 1) % 50 == 0:

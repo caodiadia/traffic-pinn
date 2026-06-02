@@ -51,24 +51,24 @@ def all_or_nothing(
     link_times: np.ndarray,
     od_matrix: np.ndarray,
 ) -> np.ndarray:
-    """Assign all demand on shortest paths; return link flows."""
+    """Assign all demand on shortest paths; return link flows.
+
+    Runs Dijkstra once per *origin* (not once per OD pair) for O(|origins|)
+    shortest-path solves instead of the naive O(|OD pairs|) approach.
+    """
     n_nodes = network.n_nodes
     n_links = network.n_links
     adj = network.build_adjacency(link_times)
     flow = np.zeros(n_links, dtype=np.float64)
 
-    origins, dests = np.where(od_matrix > 0)
-    for o, d in zip(origins, dests):
-        demand = od_matrix[o, d]
-        if demand <= 0:
-            continue
+    active_origins = np.where(od_matrix.sum(axis=1) > 0)[0]
+    for o in active_origins:
         _, pred_link = dijkstra(n_nodes, adj, int(o))
-        if not np.isfinite(pred_link[d]):
-            continue
-        # trace using tail nodes
-        node = int(d)
-        while pred_link[node] >= 0:
-            link_idx = int(pred_link[node])
-            flow[link_idx] += demand
-            node = int(network.link_tail[link_idx])
+        for d in np.where(od_matrix[o] > 0)[0]:
+            demand = od_matrix[o, d]
+            node = int(d)
+            while pred_link[node] >= 0:
+                link_idx = int(pred_link[node])
+                flow[link_idx] += demand
+                node = int(network.link_tail[link_idx])
     return flow
