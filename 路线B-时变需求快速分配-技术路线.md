@@ -13,6 +13,18 @@
 
 **学术表述建议**：*Sequential static user equilibrium with inter-period link impedance feedback via BPR*, accelerated by physics-informed neural surrogates — **not** dynamic user equilibrium in the Chen/Ran sense.
 
+### 1.1 当前实验进展快照（2026-06-04）
+
+| 模块 | 状态 | 代表结果 |
+|------|------|----------|
+| 准动态建模 E1 | 已完成 | 序贯反馈 UE 相比分时段独立 UE 的平均链路流量偏差约 38.47% |
+| 时变 PINN B1 | 已完成 | WMAPE 约 9.23%，相对序贯 FW 加速约 120.71× |
+| 时变 PINN B2 | 已完成初版 | 显式输入 BPR 路阻比后 WMAPE 约 8.88%，加速约 27.71× |
+| 损失消融 | 已完成初版 | 60 epochs 下监督-only WMAPE 约 5.23%，监督+守恒约 10.02% |
+| 可解释诊断 | 已完成 | Top 敏感路段为 15→16、16→15、15→9 |
+
+当前建议：论文主线以 **B1 快速代理模型** 作为核心在线推断器，B2 作为显式路阻状态输入的增强/消融模型；守恒损失当前权重 0.1 未改善 WMAPE，可作为消融发现报告，或后续补试更小权重。
+
 ---
 
 ## 二、与「完整动态 DTA」的边界（答辩必答）
@@ -76,6 +88,12 @@
 | **B1** | \(\mathrm{vec}(q^{(t)})\) 仅 | 实现最快；路阻隐含在数据标签 | 第 1 版 |
 | **B2** | \(\mathrm{vec}(q^{(t)}) \,\|\, \tilde{t}_a^{(t)}/t_a^0\) | 显式跨时段反馈，泛化更好 | 第 2 版 |
 | **B3** | 上一时段 \(x^{(t-1)}\) + \(q^{(t)}\) | 最接近外层迭代结构 | 选做 |
+
+当前实现进展：
+
+- **B1 已完成**：OD-only，一次前向输出多时段流量，速度最快。
+- **B2 已完成初版**：训练时使用教师流量构造 \(\phi\)，评估时采用上一时段预测流量自回归构造 \(\phi\)，避免使用测试标签。
+- **B3 暂缓**：当前三条创新点和 P0 实验已足够支撑主线，B3 可作为未来工作。
 
 **输出**：\(x_a^{(t)}\)，维度 = \(|A|\)。
 
@@ -198,11 +216,19 @@ flowchart TB
 
 | 编号 | 实验 | 对比对象 | 指标 |
 |------|------|----------|------|
-| E1 | 分时段独立静态 UE vs 序贯 UE（K=3） | 自身 | 链路流量差异、总 VHT |
-| E2 | 序贯 FW vs 序贯 PINN（同 OD 序列） | 精度 | MAPE、mean rel_gap |
-| E3 | 计算效率 | 序贯 FW / 静态 PINN×T / 序贯 PINN | 秒或 ms/（情景×T） |
+| E1 | 分时段独立静态 UE vs 序贯 UE（K=3） | 自身 | 链路流量差异、总 VHT（已完成） |
+| E2 | 序贯 FW vs 序贯 PINN（同 OD 序列） | 精度 | MAPE、mean rel_gap（B1/B2 已完成） |
+| E3 | 计算效率 | 序贯 FW / 静态 PINN×T / 序贯 PINN | 秒或 ms/（情景×T）（已完成） |
 | E4 | 时段数 T 敏感性 | T=3,5,7 | 耗时曲线 |
 | E5 | 外层 K 敏感性 | K=1,2,3 | 精度–迭代权衡 |
+
+### 7.1.1 P0 补充实验（已完成）
+
+| 编号 | 实验 | 当前结论 | 输出 |
+|------|------|----------|------|
+| P0-A | B1 损失消融 | 当前 \(\lambda_{\mathrm{cons}}=0.1\) 未改善 WMAPE，监督-only 更低 | `outputs/ablation_tv/ablation_summary.json` |
+| P0-B | B1 vs B2 | B2 WMAPE 略优于 B1，但自回归推断更慢 | `outputs/p0_summary/p0_summary.json` |
+| P0-C | 敏感路段诊断 | 第 4 时段反馈影响最大，15→16 等路段最敏感 | `outputs/sensitive_links/sensitive_links_report.json` |
 
 ### 7.2 选做（加分）
 
@@ -222,6 +248,8 @@ flowchart TB
 | 图 4 | MAPE / rel_gap 对比柱状图 |
 | 图 5 | 总计算时间：FW vs PINN（log 坐标） |
 | 图 6 | \(K\) 与 \(T\) 敏感性 |
+| 图 7 | P0 消融与 B1/B2 对比 |
+| 图 8 | 跨时段反馈敏感路段 Top-K |
 
 ---
 
