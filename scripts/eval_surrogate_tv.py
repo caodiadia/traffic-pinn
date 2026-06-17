@@ -17,12 +17,13 @@ sys.path.insert(0, str(ROOT))
 
 from traffic_assignment.bpr import link_travel_time
 from traffic_assignment.dataset import od_to_vector
+from traffic_assignment.diagnostics import node_conservation_metrics, supplies_from_od_matrices
 from traffic_assignment.fw import relative_gap
 from traffic_assignment.model_tv import FlowSurrogateTV
 from traffic_assignment.network import TrafficNetwork
 from traffic_assignment.sequential_ue import sequential_ue
 from traffic_assignment.shortest_path import all_or_nothing
-from traffic_assignment.time_varying_od import DEFAULT_PROFILE, generate_tv_od
+from traffic_assignment.time_varying_od import DEFAULT_PROFILE, generate_tv_od, reconstruct_tv_od_split
 
 
 def mape(pred: np.ndarray, target: np.ndarray, eps: float = 1.0) -> float:
@@ -52,6 +53,9 @@ def main():
     parser.add_argument("--net-dir", type=Path, default=ROOT / "data" / "sioux_falls")
     parser.add_argument("--model", type=Path, default=ROOT / "outputs" / "sioux_falls_tv" / "best_model_tv.pt")
     parser.add_argument("--n-fw-check", type=int, default=10)
+    parser.add_argument("--dataset-seed", type=int, default=123)
+    parser.add_argument("--n-train-source", type=int, default=100)
+    parser.add_argument("--n-val-source", type=int, default=20)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "sioux_falls_tv")
     args = parser.parse_args()
@@ -119,6 +123,26 @@ def main():
     # ── Surrogate relative gap ───────────────────────────────────────────────
     gaps = [surrogate_rel_gap_tv(net, preds[i], test_od[i]) for i in range(N)]
 
+    # ── Node conservation diagnostics ───────────────────────────────────────
+    full_test_od = reconstruct_tv_od_split(
+        net.base_od,
+        profile,
+        "test",
+        {
+            "train": args.n_train_source,
+            "val": args.n_val_source,
+            "test": N,
+        },
+        seed=args.dataset_seed,
+    )
+    supplies = supplies_from_od_matrices(full_test_od)
+    pred_cons = node_conservation_metrics(
+        preds, supplies, net.incidence_out, net.incidence_in
+    )
+    label_cons = node_conservation_metrics(
+        test_flow, supplies, net.incidence_out, net.incidence_in
+    )
+
     # ── Sequential FW timing on subset ──────────────────────────────────────
     fw_times = []
     rng = np.random.default_rng(99)
@@ -136,6 +160,8 @@ def main():
         "mape_by_period_pct": mapes_by_period,
         "wmape_by_period_pct": wmapes_by_period,
         "surrogate_rel_gap_mean": float(np.mean(gaps)),
+        "conservation_pred": pred_cons,
+        "conservation_label": label_cons,
         "infer_ms_per_scenario": infer_total / N * 1000.0,
         "fw_sequential_mean_s": float(np.mean(fw_times)) if fw_times else None,
         "speedup_vs_sequential_fw": (

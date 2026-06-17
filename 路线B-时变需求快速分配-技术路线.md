@@ -13,17 +13,17 @@
 
 **学术表述建议**：*Sequential static user equilibrium with inter-period link impedance feedback via BPR*, accelerated by physics-informed neural surrogates — **not** dynamic user equilibrium in the Chen/Ran sense.
 
-### 1.1 当前实验进展快照（2026-06-04）
+### 1.1 当前实验进展快照（2026-06-17）
 
 | 模块 | 状态 | 代表结果 |
 |------|------|----------|
 | 准动态建模 E1 | 已完成 | 序贯反馈 UE 相比分时段独立 UE 的平均链路流量偏差约 38.47% |
-| 时变 PINN B1 | 已完成 | WMAPE 约 9.23%，相对序贯 FW 加速约 120.71× |
-| 时变 PINN B2 | 已完成初版 | 显式输入 BPR 路阻比后 WMAPE 约 8.88%，加速约 27.71× |
-| 损失消融 | 已完成初版 | 60 epochs 下监督-only WMAPE 约 5.23%，监督+守恒约 10.02% |
+| 时变 PINN B1 | 已完成 | full-OD supply + λ=0.01 后 WMAPE 约 5.09%，相对序贯 FW 加速约 85.74× |
+| 时变 PINN B2 | 已完成初版 | 显式输入 BPR 路阻比后 WMAPE 约 8.88%，加速约 38.92×，作为机制对照 |
+| 守恒修正 | 已完成 | 节点供需向量改由完整 OD 矩阵计算，预测节点平均残差约 161.5 veh |
 | 可解释诊断 | 已完成 | Top 敏感路段为 15→16、16→15、15→9 |
 
-当前建议：论文主线以 **B1 快速代理模型** 作为核心在线推断器，B2 作为显式路阻状态输入的增强/消融模型；守恒损失当前权重 0.1 未改善 WMAPE，可作为消融发现报告，或后续补试更小权重。
+当前建议：论文主线以 **full-OD supply + λ=0.01 的 B1 快速代理模型** 作为核心在线推断器，B2 作为显式路阻状态输入的机制/消融对照；不再使用旧 supply 构造下的“守恒损失未改善”作为主结论。
 
 ---
 
@@ -226,8 +226,8 @@ flowchart TB
 
 | 编号 | 实验 | 当前结论 | 输出 |
 |------|------|----------|------|
-| P0-A | B1 损失消融 | 当前 \(\lambda_{\mathrm{cons}}=0.1\) 未改善 WMAPE，监督-only 更低 | `outputs/ablation_tv/ablation_summary.json` |
-| P0-B | B1 vs B2 | B2 WMAPE 略优于 B1，但自回归推断更慢 | `outputs/p0_summary/p0_summary.json` |
+| P0-A | B1 守恒修正 | full-OD supply + \(\lambda_{\mathrm{cons}}=0.01\) 取得当前最好 WMAPE 5.09%，平均节点残差约 161.5 veh | `outputs/conservation_diagnostics/conservation_summary.json` |
+| P0-B | B1 vs B2 | B2 在旧 B1 口径下有精度收益；在修正后不优于当前 B1，但可说明显式路阻输入机制 | `outputs/p0_summary/p0_summary.json` |
 | P0-C | 敏感路段诊断 | 第 4 时段反馈影响最大，15→16 等路段最敏感 | `outputs/sensitive_links/sensitive_links_report.json` |
 
 ### 7.2 选做（加分）
@@ -248,7 +248,7 @@ flowchart TB
 | 图 4 | MAPE / rel_gap 对比柱状图 |
 | 图 5 | 总计算时间：FW vs PINN（log 坐标） |
 | 图 6 | \(K\) 与 \(T\) 敏感性 |
-| 图 7 | P0 消融与 B1/B2 对比 |
+| 图 7 | full-OD 守恒修正与 B1/B2 对比 |
 | 图 8 | 跨时段反馈敏感路段 Top-K |
 
 ---

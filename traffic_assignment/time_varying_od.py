@@ -79,3 +79,43 @@ def make_profile(T: int, shape: str = "morning_peak") -> np.ndarray:
     else:
         raise ValueError(f"Unknown profile shape: {shape}")
     return (p / p.sum()).astype(np.float64)
+
+
+def reconstruct_tv_od_split(
+    base_od: np.ndarray,
+    profile: np.ndarray,
+    split: str,
+    split_counts: dict[str, int],
+    *,
+    seed: int = 123,
+    scale_low: float = 0.7,
+    scale_high: float = 1.3,
+    shared_perturbation: bool = True,
+) -> np.ndarray:
+    """Replay synthetic TV OD generation and return full OD matrices for one split.
+
+    The dataset files store compact OD vectors, but physical diagnostics and
+    conservation losses need the full OD matrices used by the FW teacher.
+    """
+    if split not in split_counts:
+        raise KeyError(f"Unknown split {split!r}; available={list(split_counts)}")
+    rng = np.random.default_rng(seed)
+    T = len(profile)
+    result = []
+    for name, count in split_counts.items():
+        generated = [
+            generate_tv_od(
+                base_od,
+                rng,
+                T=T,
+                profile=profile,
+                scale_low=scale_low,
+                scale_high=scale_high,
+                shared_perturbation=shared_perturbation,
+            )
+            for _ in range(count)
+        ]
+        if name == split:
+            result = generated
+            break
+    return np.stack(result, axis=0).astype(np.float64)

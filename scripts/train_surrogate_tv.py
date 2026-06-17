@@ -16,9 +16,11 @@ from torch.utils.data import DataLoader, TensorDataset
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from traffic_assignment.losses import conservation_loss, node_supply
+from traffic_assignment.diagnostics import supplies_from_od_matrices
+from traffic_assignment.losses import conservation_loss
 from traffic_assignment.model_tv import FlowSurrogateTV
 from traffic_assignment.network import TrafficNetwork
+from traffic_assignment.time_varying_od import reconstruct_tv_od_split
 
 
 def main():
@@ -31,6 +33,10 @@ def main():
     parser.add_argument("--hidden", type=int, default=256)
     parser.add_argument("--depth", type=int, default=4)
     parser.add_argument("--lambda-cons", type=float, default=0.1)
+    parser.add_argument("--dataset-seed", type=int, default=123)
+    parser.add_argument("--n-train-source", type=int, default=100)
+    parser.add_argument("--n-val-source", type=int, default=20)
+    parser.add_argument("--n-test-source", type=int, default=30)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "sioux_falls_tv")
     args = parser.parse_args()
@@ -74,22 +80,29 @@ def main():
     od_mean = torch.tensor(od_flat_np.mean(0), dtype=torch.float32)
     od_std = torch.tensor(od_flat_np.std(0) + 1e-8, dtype=torch.float32)
 
-    # Conservation-loss node supply vectors: (N, T, n_zones)
-    tri = np.triu_indices(n_zones)
-
-    def supplies_from_vec(vec: np.ndarray) -> np.ndarray:
-        od = np.zeros((n_zones, n_zones))
-        od[tri] = vec
-        return node_supply(od)
-
-    print("Precomputing supply vectors...")
+    # Conservation-loss node supply vectors from the full OD matrices used by
+    # the FW teacher. The saved OD arrays are compact upper-triangle vectors
+    # and are not sufficient for physical conservation when base OD is directed.
+    print("Precomputing full-OD supply vectors...")
     Nv = len(val_od)
-    raw_train_sup = np.stack(
-        [supplies_from_vec(v) for v in train_od.reshape(-1, od_dim)], axis=0
-    ).reshape(N, T, n_zones)
-    raw_val_sup = np.stack(
-        [supplies_from_vec(v) for v in val_od.reshape(-1, od_dim)], axis=0
-    ).reshape(Nv, T, n_zones)
+    profile = np.load(args.data_dir / "profile.npy")
+    split_counts = {
+        "train": args.n_train_source,
+        "val": args.n_val_source,
+        "test": args.n_test_source,
+    }
+    raw_train_sup = supplies_from_od_matrices(
+        reconstruct_tv_od_split(
+            net.base_od, profile, "train", split_counts, seed=args.dataset_seed
+        )
+    )
+    raw_val_sup = supplies_from_od_matrices(
+        reconstruct_tv_od_split(
+            net.base_od, profile, "val", split_counts, seed=args.dataset_seed
+        )
+    )
+    assert raw_train_sup.shape == (N, T, n_zones)
+    assert raw_val_sup.shape == (Nv, T, n_zones)
     train_sup = np.zeros_like(raw_train_sup, dtype=np.float32)
     val_sup = np.zeros_like(raw_val_sup, dtype=np.float32)
     for t in range(T):

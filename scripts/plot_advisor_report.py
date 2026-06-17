@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+MAIN_B1_DIR = ROOT / "outputs" / "ablation_tv" / "full_supply_lam_0.01"
+DEFAULT_B1_DIR = ROOT / "outputs" / "sioux_falls_tv"
 sys.path.insert(0, str(ROOT))
 
 
@@ -148,7 +150,8 @@ def fig_sequential_benchmark(out_dir: Path) -> None:
 
 def fig_tv_surrogate(out_dir: Path) -> None:
     """Figure: Time-varying PINN surrogate evaluation."""
-    report_path = ROOT / "outputs" / "sioux_falls_tv" / "eval_report_tv.json"
+    b1_dir = MAIN_B1_DIR if (MAIN_B1_DIR / "eval_report_tv.json").exists() else DEFAULT_B1_DIR
+    report_path = b1_dir / "eval_report_tv.json"
     if not report_path.exists():
         print(f"Skip TV surrogate figure: {report_path} not found")
         return
@@ -199,7 +202,7 @@ def fig_training_curve(out_dir: Path) -> None:
 
     for ax, hist_path, label in [
         (axes[0], ROOT / "outputs" / "sioux_falls_full" / "history.json", "Static surrogate"),
-        (axes[1], ROOT / "outputs" / "sioux_falls_tv" / "history_tv.json", "TV surrogate (B1)"),
+        (axes[1], (MAIN_B1_DIR if (MAIN_B1_DIR / "history_tv.json").exists() else DEFAULT_B1_DIR) / "history_tv.json", "TV surrogate (B1)"),
     ]:
         if not hist_path.exists():
             ax.set_title(f"{label}\n(no history found)")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarise P0 experiments: ablation and B1/B2 comparison."""
+"""Summarise P0 experiments: corrected conservation diagnostics and B1/B2 comparison."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
+MAIN_B1_DIR = ROOT / "outputs" / "ablation_tv" / "full_supply_lam_0.01"
+DEFAULT_B1_DIR = ROOT / "outputs" / "sioux_falls_tv"
 
 
 def load_json(path: Path) -> dict | list:
@@ -21,27 +23,29 @@ def main():
     out = ROOT / "outputs" / "p0_summary"
     out.mkdir(parents=True, exist_ok=True)
 
-    b1 = load_json(ROOT / "outputs" / "sioux_falls_tv" / "eval_report_tv.json")
+    b1_dir = MAIN_B1_DIR if (MAIN_B1_DIR / "eval_report_tv.json").exists() else DEFAULT_B1_DIR
+    b1 = load_json(b1_dir / "eval_report_tv.json")
     b2 = load_json(ROOT / "outputs" / "sioux_falls_tv_b2" / "eval_report_tv_b2.json")
-    ablation = load_json(ROOT / "outputs" / "ablation_tv" / "ablation_summary.json")
+    conservation = load_json(ROOT / "outputs" / "conservation_diagnostics" / "conservation_summary.json")
 
     summary = {
-        "ablation": [
+        "conservation": [
             {
                 "name": r["name"],
-                "lambda_cons": r["lambda_cons"],
                 "wmape_overall_pct": r["wmape_overall_pct"],
                 "mape_overall_pct": r["mape_overall_pct"],
+                "conservation_mean_abs_residual": r["conservation_mean_abs_residual"],
                 "speedup_vs_sequential_fw": r["speedup_vs_sequential_fw"],
             }
-            for r in ablation
+            for r in conservation
         ],
         "b1_b2": [
             {
-                "name": "B1 OD-only",
+                "name": "B1 OD-only (full-OD supply, lambda=0.01)",
                 "wmape_overall_pct": b1["wmape_overall_pct"],
                 "mape_overall_pct": b1["mape_overall_pct"],
                 "infer_ms_per_scenario": b1["infer_ms_per_scenario"],
+                "conservation_mean_abs_residual": b1["conservation_pred"]["mean_abs_residual"],
                 "speedup_vs_sequential_fw": b1["speedup_vs_sequential_fw"],
             },
             {
@@ -58,17 +62,17 @@ def main():
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 
-    abl_labels = [f"{r['name']}\nlambda={r['lambda_cons']}" for r in ablation]
-    abl_wmape = [r["wmape_overall_pct"] for r in ablation]
-    bars = axes[0].bar(abl_labels, abl_wmape, color=["#6d9eeb", "#f6b26b"])
+    labels_cons = [r["name"].replace("_", "\n") for r in conservation]
+    cons_wmape = [r["wmape_overall_pct"] for r in conservation]
+    bars = axes[0].bar(labels_cons, cons_wmape, color=["#999999", "#9fc5e8", "#6aa84f", "#f6b26b"])
     axes[0].set_ylabel("Overall WMAPE (%)")
-    axes[0].set_title("B1 ablation: supervision vs conservation loss")
+    axes[0].set_title("B1 conservation correction and lambda sweep")
     axes[0].grid(axis="y", alpha=0.3)
-    for bar, val in zip(bars, abl_wmape):
+    for bar, val in zip(bars, cons_wmape):
         axes[0].text(bar.get_x() + bar.get_width() / 2, val + 0.2, f"{val:.2f}%",
                      ha="center", va="bottom", fontsize=9)
 
-    labels = ["B1\nOD-only", "B2\nOD+phi"]
+    labels = ["B1\nfull-OD", "B2\nOD+phi"]
     wmape = [b1["wmape_overall_pct"], b2["wmape_overall_pct"]]
     speed = [b1["speedup_vs_sequential_fw"], b2["speedup_vs_sequential_fw"]]
     x = range(len(labels))

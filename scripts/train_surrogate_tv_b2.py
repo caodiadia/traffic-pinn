@@ -17,9 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from traffic_assignment.diagnostics import phi_trajectory_from_flows
-from traffic_assignment.losses import conservation_loss, node_supply
+from traffic_assignment.diagnostics import supplies_from_od_matrices
+from traffic_assignment.losses import conservation_loss
 from traffic_assignment.model_tv import FlowSurrogateTVB2
 from traffic_assignment.network import TrafficNetwork
+from traffic_assignment.time_varying_od import reconstruct_tv_od_split
 
 
 def build_phi_trajectories(net: TrafficNetwork, flows: np.ndarray) -> np.ndarray:
@@ -38,6 +40,10 @@ def main():
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--lambda-cons", type=float, default=0.1)
+    parser.add_argument("--dataset-seed", type=int, default=123)
+    parser.add_argument("--n-train-source", type=int, default=100)
+    parser.add_argument("--n-val-source", type=int, default=20)
+    parser.add_argument("--n-test-source", type=int, default=30)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "sioux_falls_tv_b2")
     args = parser.parse_args()
@@ -55,8 +61,6 @@ def main():
     N, T, od_dim = train_od.shape
     n_links = train_flow.shape[-1]
     n_zones = net.n_zones
-    tri = np.triu_indices(n_zones)
-
     # phi from label flows (teacher trajectory)
     train_phi = build_phi_trajectories(net, train_flow)
     val_phi = build_phi_trajectories(net, val_flow)
@@ -73,17 +77,22 @@ def main():
     od_mean = torch.tensor(od_flat.mean(0), dtype=torch.float32)
     od_std = torch.tensor(od_flat.std(0) + 1e-8, dtype=torch.float32)
 
-    def supplies(vec):
-        od = np.zeros((n_zones, n_zones))
-        od[tri] = vec
-        return node_supply(od)
-
-    train_sup = np.stack(
-        [supplies(v) for v in train_od.reshape(-1, od_dim)], axis=0
-    ).reshape(N, T, n_zones).astype(np.float32)
-    val_sup = np.stack(
-        [supplies(v) for v in val_od.reshape(-1, od_dim)], axis=0
-    ).reshape(len(val_od), T, n_zones).astype(np.float32)
+    profile = np.load(args.data_dir / "profile.npy")
+    split_counts = {
+        "train": args.n_train_source,
+        "val": args.n_val_source,
+        "test": args.n_test_source,
+    }
+    train_sup = supplies_from_od_matrices(
+        reconstruct_tv_od_split(
+            net.base_od, profile, "train", split_counts, seed=args.dataset_seed
+        )
+    ).astype(np.float32)
+    val_sup = supplies_from_od_matrices(
+        reconstruct_tv_od_split(
+            net.base_od, profile, "val", split_counts, seed=args.dataset_seed
+        )
+    ).astype(np.float32)
     for t in range(T):
         s = float(period_means[t]) + 1e-8
         train_sup[:, t, :] /= s

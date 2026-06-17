@@ -49,8 +49,10 @@ python scripts/run_sequential_benchmark.py --n-scenarios 30 --T 5
 # 4. 创新点三：跨时段反馈敏感路段诊断
 python scripts/sensitive_link_analysis.py
 
-# 5. P0 补充实验：消融 + B2
-python scripts/run_ablation_tv.py --epochs 60
+# 5. P0 补充实验：守恒修正 + B2
+python scripts/train_surrogate_tv.py --epochs 150 --lambda-cons 0.01 --out outputs/ablation_tv/full_supply_lam_0.01
+python scripts/eval_surrogate_tv.py --model outputs/ablation_tv/full_supply_lam_0.01/best_model_tv.pt --out outputs/ablation_tv/full_supply_lam_0.01
+python scripts/plot_conservation_diagnostics.py
 python scripts/train_surrogate_tv_b2.py --epochs 120
 python scripts/eval_surrogate_tv_b2.py --n-fw-check 5
 python scripts/plot_p0_results.py
@@ -64,9 +66,9 @@ python scripts/plot_advisor_report.py
 | 实验 | 指标 | 结果 |
 |---|---|---:|
 | 独立 UE vs 序贯反馈 UE | 平均链路流量偏差 | 38.47% |
-| 时变 PINN B1 | WMAPE / 加速比 | 9.23% / 120.71x |
-| 时变 PINN B2 | WMAPE / 加速比 | 8.88% / 27.71x |
-| B1 loss 消融 | 监督-only vs 监督+守恒 WMAPE | 5.23% vs 10.02% |
+| 时变 PINN B1 | WMAPE / 加速比 | 5.09% / 85.74x |
+| 时变 PINN B2 | WMAPE / 加速比 | 8.88% / 38.92x |
+| B1 守恒修正 | WMAPE / 平均节点残差 | 5.09% / 161.5 veh |
 | 敏感路段诊断 | Top 3 敏感路段 | 15->16, 16->15, 15->9 |
 
 ## 目录结构
