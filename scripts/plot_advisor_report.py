@@ -157,19 +157,19 @@ def fig_tv_surrogate(out_dir: Path) -> None:
         return
 
     d = load_json(report_path)
-    mapes_by_period = d.get("mape_by_period_pct", [])
-    T = d.get("T", len(mapes_by_period))
+    wmapes_by_period = d.get("wmape_by_period_pct", d.get("mape_by_period_pct", []))
+    T = d.get("T", len(wmapes_by_period))
 
-    period_labels = [f"Period {t + 1}" for t in range(T)]
     period_labels_named = ["Off-peak", "Rising", "Peak", "Falling", "Post-peak"][:T]
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 
-    axes[0].bar(period_labels_named, mapes_by_period, color="steelblue")
-    axes[0].axhline(d.get("mape_overall_pct", 0), color="red", linestyle="--",
-                    label=f"Overall MAPE {d.get('mape_overall_pct', 0):.1f}%")
-    axes[0].set_ylabel("MAPE (%)")
-    axes[0].set_title("TV Surrogate MAPE per time period")
+    axes[0].bar(period_labels_named, wmapes_by_period, color="steelblue")
+    wmape_overall = d.get("wmape_overall_pct", d.get("mape_overall_pct", 0))
+    axes[0].axhline(wmape_overall, color="red", linestyle="--",
+                    label=f"Overall WMAPE {wmape_overall:.2f}%")
+    axes[0].set_ylabel("WMAPE (%)")
+    axes[0].set_title("TV Surrogate WMAPE per time period")
     axes[0].legend()
     axes[0].grid(axis="y", alpha=0.3)
 

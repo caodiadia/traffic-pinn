@@ -11,18 +11,10 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
-from PIL import Image as PILImage
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import cm
-from reportlab.pdfbase.pdfmetrics import registerFont
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "论文" / "导出"
+OUT_DESKTOP = Path.home() / "Desktop" / "导师汇报一页纸-v0.10.docx"
 PDF_FONT_NAME = "ArialUnicode"
 PDF_FONT_PATH = Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
 
@@ -71,6 +63,7 @@ def add_docx_table(doc: Document, headers: list[str], rows: list[list[str]]) -> 
 
 
 def add_scaled_picture(doc: Document, path: Path, max_width_in: float = 6.2) -> None:
+    from PIL import Image as PILImage
     with PILImage.open(path) as img:
         width, height = img.size
     aspect = height / width
@@ -90,72 +83,65 @@ def export_docx(path: Path) -> None:
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.add_run("题目：").bold = True
     p.add_run("时变需求下基于序贯静态 UE 与 PINN 代理的快速交通分配\n")
-    p.add_run("汇报人：（填写）    日期：2026年6月10日")
+    p.add_run("汇报人：（填写）    日期：2026-07-02（v0.10）")
 
     doc.add_heading("1. 做什么（30 秒）", level=2)
-    doc.add_paragraph("早高峰 OD 随时间变，反复跑 Frank-Wolfe 太慢。我们做了三件事：")
-    for item in [
-        "建模：序贯静态 UE + 上一时段流量经 BPR 反馈到本时段路阻（准动态，非完整 DUO）。",
-        "求解：用 PINN 一次推断多时段全网流量，毫秒级。",
-        "解释：对比「独立分时段 UE」与「序贯反馈 UE」，找敏感时段和瓶颈路段。",
-    ]:
-        doc.add_paragraph(item, style="List Number")
-
-    doc.add_heading("2. 三条创新点", level=2)
-    add_docx_table(
-        doc,
-        ["#", "层面", "一句话"],
-        [
-            ["1", "建模", "序贯静态 UE + BPR 跨时段路阻反馈"],
-            ["2", "求解", "时变 PINN 代理（FW 教师 + 守恒损失）"],
-            ["3", "解释", "成对对照 + 敏感路段/时段诊断"],
-        ],
+    doc.add_paragraph(
+        "早高峰 OD 随时间变，反复跑 Frank–Wolfe 太慢。三件事："
+        "序贯 UE + BPR 反馈建模；B1 毫秒级推断；PDI/LSI 解释反馈热点。"
     )
 
-    doc.add_heading("3. 核心数字（请导师拍板的数据）", level=2)
+    doc.add_heading("2. 核心数字", level=2)
     add_docx_table(
         doc,
         ["实验", "结果"],
         [
-            ["序贯 vs 独立（建模必要性）", "链路流量平均差 38.5%，VHT +1.6%"],
-            ["时变 PINN B1（主模型）", "full-OD supply + λ=0.01 后 WMAPE 5.09%，加速 ~85.74x"],
-            ["B2（OD+路阻，消融）", "WMAPE 8.88%，加速 ~38.9x（慢于 B1，作机制对照）"],
-            ["敏感时段", "第 4 时段反馈最强"],
-            ["敏感走廊", "15-16、15-9 一带"],
-            ["K=1 是否够用", "K=1/2/3 结果相同，K=1 即可"],
+            ["Sioux Falls B1（主模型）", "WMAPE 5.09%，加速 85.74×"],
+            ["序贯 vs 独立 UE", "FlowDiff 38.47%"],
+            ["Grid 8×8 时变 B1（第二轮，主文）", "WMAPE 22.98%，加速 145.9×，推断 0.24 ms"],
+            ["Grid 10×10 时变 B1", "WMAPE 21.33%，加速 319.8×，推断 0.29 ms"],
+            ["Grid 5×5 冒烟", "WMAPE 38.45%，加速 21.1×"],
+            ["守恒 λ=0.01", "节点残差 161.5 veh（SF）"],
+            ["敏感时段/走廊", "T4；15↔16"],
         ],
     )
 
-    doc.add_heading("4. 建议插入的图", level=2)
-    for label, img in IMAGES:
-        doc.add_paragraph(f"{label}：{img.relative_to(ROOT)}")
-        add_scaled_picture(doc, img, max_width_in=6.1)
+    doc.add_paragraph("补充实验（不替代主结果）：")
+    add_docx_table(
+        doc,
+        ["实验", "结果", "口径"],
+        [
+            ["Grid8 T5 加权增训", "T5 56.7%→53.5%，但整体 WMAPE 26.0% ↑", "局限/消融：尾段专项有代价"],
+            ["HetGAT-lite 静态对照", "WMAPE 3.59%，残差 6444 veh", "非完整 HetGAT；无时变、守恒差"],
+        ],
+    )
 
-    doc.add_heading("5. 请导师确认（勾选）", level=2)
+    doc.add_heading("3. 附图（6 张）", level=2)
     for item in [
-        "☐ T=5 高峰比例 [0.10, 0.15, 0.35, 0.25, 0.15] 是否定稿？",
-        "☐ 主模型用 B1、B2 作机制对照，是否同意？",
-        "☐ full-OD 守恒修正后的 B1 作为主结果，是否同意？",
-        "☐ 完整 DUO 只放「未来工作」，是否同意？",
-        "☐ 投稿方向：TR-B/C/E 或 Transportation Letters，有无偏好？",
-    ]:
-        doc.add_paragraph(item)
-
-    doc.add_heading("6. 下一步", level=2)
-    for item in [
-        "按「论文/方法章节初稿.md」「论文/实验结果初稿.md」扩成正式论文。",
-        "整理 Related Work（NN 交通分配 + 准动态 TA）。",
-        "可选：lambda_cons=0.01、Grid+时变（有余力再做）。",
+        "outputs/figures/fig_framework.png — 图1（含 MLP 逻辑）",
+        "fig_sequential_benchmark.png — E1",
+        "fig_tv_surrogate.png — SF B1",
+        "conservation_summary.png — λ 消融",
+        "sensitive_links.png — E4",
+        "fig_grid_scalability.png — FW 规模",
     ]:
         doc.add_paragraph(item, style="List Number")
+    doc.add_paragraph("完整稿：论文/论文初稿.md v0.10；Word：论文/导出/论文初稿-v0.10.docx")
 
-    doc.add_heading("7. 文档与代码位置", level=2)
-    for item in [
-        "仓库：/Users/admin/Desktop/dynamic（GitHub: Caodiadia/traffic-pinn）",
-        "实验复现：见 周报.md 第九节命令",
-        "创新点与图表对应：创新点-实验图表对应.md",
-    ]:
-        doc.add_paragraph(item, style="List Bullet")
+    doc.add_heading("4. 导师四项反馈落实情况", level=2)
+    add_docx_table(
+        doc,
+        ["项", "状态"],
+        [
+            ["图1 网络逻辑图", "✅"],
+            ["§5 紧扣 §4", "✅ v0.6+"],
+            ["Grid+时变", "✅ 表9 Grid8 22.98% + Grid10 21.33%"],
+            ["规模+对照优先", "✅ Grid8/10 + T5 消融 + HetGAT-lite 对照"],
+        ],
+    )
+
+    doc.add_heading("5. 下一步", level=2)
+    doc.add_paragraph("英文 §3–6；发导师 v0.10；投稿前视情况补完整 HetGAT 复现。")
 
     doc.save(path)
 
@@ -168,6 +154,16 @@ def pdf_image(path: Path, max_width: float, max_height: float) -> Image:
 
 
 def export_pdf(path: Path) -> None:
+    from PIL import Image as PILImage
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.pdfbase.pdfmetrics import registerFont
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
     registerFont(TTFont(PDF_FONT_NAME, str(PDF_FONT_PATH)))
     doc = SimpleDocTemplate(
         str(path),
@@ -248,6 +244,15 @@ def export_pdf(path: Path) -> None:
 
 
 def export_compact_pdf(path: Path) -> None:
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.pdfbase.pdfmetrics import registerFont
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
     registerFont(TTFont(PDF_FONT_NAME, str(PDF_FONT_PATH)))
     doc = SimpleDocTemplate(
         str(path),
@@ -325,15 +330,20 @@ def export_compact_pdf(path: Path) -> None:
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    docx_path = OUT_DIR / "导师汇报一页纸-路线B.docx"
-    pdf_path = OUT_DIR / "导师汇报一页纸-路线B.pdf"
-    compact_pdf_path = OUT_DIR / "导师汇报一页纸-路线B-文字版.pdf"
+    docx_path = OUT_DIR / "导师汇报一页纸-路线B-v0.10.docx"
     export_docx(docx_path)
-    export_pdf(pdf_path)
-    export_compact_pdf(compact_pdf_path)
+    export_docx(OUT_DESKTOP)
     print(docx_path)
-    print(pdf_path)
-    print(compact_pdf_path)
+    print(OUT_DESKTOP)
+    try:
+        pdf_path = OUT_DIR / "导师汇报一页纸-路线B.pdf"
+        compact_pdf_path = OUT_DIR / "导师汇报一页纸-路线B-文字版.pdf"
+        export_pdf(pdf_path)
+        export_compact_pdf(compact_pdf_path)
+        print(pdf_path)
+        print(compact_pdf_path)
+    except ModuleNotFoundError:
+        print("(PDF skipped: reportlab not installed)")
 
 
 if __name__ == "__main__":

@@ -27,6 +27,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "sioux_falls_tv")
     parser.add_argument("--net-dir", type=Path, default=ROOT / "data" / "sioux_falls")
+    parser.add_argument("--grid-n", type=int, default=None,
+                        help="If set, use n×n grid network instead of Sioux Falls")
     parser.add_argument("--n-train", type=int, default=100)
     parser.add_argument("--n-val", type=int, default=20)
     parser.add_argument("--n-test", type=int, default=30)
@@ -39,9 +41,17 @@ def main():
 
     args.data_dir.mkdir(parents=True, exist_ok=True)
 
-    print("Loading Sioux Falls network...")
-    net = load_sioux_falls(args.net_dir, download=False)
-    print(f"  nodes={net.n_nodes}  links={net.n_links}  zones={net.n_zones}")
+    print("Loading network...")
+    if args.grid_n is not None:
+        from traffic_assignment.grid_network import build_grid_network, save_grid_bundle
+        net_dir = args.data_dir / "network"
+        net = build_grid_network(args.grid_n, seed=args.seed)
+        save_grid_bundle(net, net_dir)
+        args.net_dir = net_dir
+        print(f"  Grid {args.grid_n}×{args.grid_n}: nodes={net.n_nodes}  links={net.n_links}")
+    else:
+        net = load_sioux_falls(args.net_dir, download=False)
+        print(f"  Sioux Falls: nodes={net.n_nodes}  links={net.n_links}  zones={net.n_zones}")
 
     profile = DEFAULT_PROFILE[: args.T] / DEFAULT_PROFILE[: args.T].sum()
     print(f"Time periods T={args.T}, profile={profile.round(3)}")

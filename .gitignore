@@ -13,6 +13,12 @@ data/**/network.npz
 data/**/train.npz
 data/**/val.npz
 data/**/test.npz
+data/**/profile.npy
+
+# Word 导出与临时锁定文件（可由 scripts/export_*.py 再生成）
+论文/导出/*.docx
+~$*.docx
+**/~$*.docx
 
 # 两本 PDF 体积大（~50MB），各电脑本地放一份即可，不推 GitHub
 Dynamic Travel Choice Models.pdf

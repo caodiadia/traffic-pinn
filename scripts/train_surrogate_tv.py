@@ -39,6 +39,13 @@ def main():
     parser.add_argument("--n-test-source", type=int, default=30)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "sioux_falls_tv")
+    parser.add_argument(
+        "--period-weights",
+        type=str,
+        default="",
+        help="Comma-separated per-period loss weights, e.g. '1,1,1,1,3' to upweight T5. "
+             "Empty = uniform.",
+    )
     args = parser.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -122,6 +129,17 @@ def main():
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size)
 
+    # Per-period loss weights (normalised so mean == 1, preserving overall loss scale)
+    if args.period_weights:
+        pw = [float(x) for x in args.period_weights.split(",")]
+        assert len(pw) == T, f"--period-weights must have {T} values, got {len(pw)}"
+        pw_arr = np.array(pw, dtype=np.float32)
+        pw_arr = pw_arr / pw_arr.mean()  # normalise: mean=1, scale unchanged
+        period_w = torch.tensor(pw_arr, dtype=torch.float32).to(args.device)
+        print(f"Period weights (normalised): {pw_arr.round(3).tolist()}")
+    else:
+        period_w = None
+
     model = FlowSurrogateTV(od_dim, n_links, hidden=args.hidden, depth=args.depth).to(args.device)
     model.set_normalization(od_mean, od_std)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
@@ -140,7 +158,13 @@ def main():
             sup_b = sup_b.to(args.device)
 
             pred = model(od_b)  # (B, T, n_links)
-            loss = mse(pred, flow_b)
+            if period_w is not None:
+                # Weighted per-period MSE: weight each period independently
+                sq_err = (pred - flow_b) ** 2          # (B, T, n_links)
+                loss_per_t = sq_err.mean(dim=(0, 2))   # (T,)
+                loss = (loss_per_t * period_w).mean()
+            else:
+                loss = mse(pred, flow_b)
 
             if args.lambda_cons > 0:
                 B2, T2, _ = pred.shape
