@@ -1,0 +1,65 @@
+# journal_profile.yaml
+# Fetched: 2026-07-28
+# Source: https://www.sciencedirect.com/journal/transportation-research-part-c-emerging-technologies/publish/guide-for-authors
+
+journal: "Transportation Research Part C: Emerging Technologies"
+article_type: "Research Paper"
+issn: "0968-090X"
+guidelines_url: "https://www.sciencedirect.com/journal/transportation-research-part-c-emerging-technologies/publish/guide-for-authors"
+guidelines_fetched: "2026-07-28"
+publisher: "Elsevier"
+
+# Length limits
+main_text_limit: "[not specified — working target ~8000 words; verify at submission]"
+abstract_limit: "250 words"
+abstract_sections: "none (concise factual abstract; stand alone; avoid references)"
+methods_limit: "[not specified — inline Methods allowed]"
+figure_limit: "[not specified]"
+figure_legend_limit: "[not specified]"
+reference_limit: "[not specified — no strict formatting at submission]"
+supplementary: "encouraged; Data in Brief / MethodsX co-submission available"
+
+# Citation and reference format
+citation_style: "flexible at submission; Elsevier house style applied at proof"
+reference_format_example: "Numbered style used in current draft is acceptable at submission; DOI encouraged"
+
+# Abstract structure
+abstract_structure: "unstructured prose ≤250 words; purpose, principal results, major conclusions"
+
+# Required sections and order
+section_order: "Introduction (motivation, background, objectives) ... Conclusions (main findings and future steps)"
+methods_placement: "inline (author choice of IMRaD vs Computational: Related Work + Method + Experiments)"
+special_elements: |
+  - Highlights: separate file, 3–5 bullets, ≤85 characters each (including spaces)
+  - Graphical abstract: encouraged
+  - Keywords: 1–7
+  - Data statement / research data policy
+  - CRediT authorship contribution statement (Elsevier)
+  - Declaration of competing interest
+  - Declaration of generative AI (if applicable), before References
+
+# AI authorship policy
+ai_policy_summary: "Elsevier policy: AI tools cannot be authors; disclose generative AI use in manuscript preparation"
+ai_disclosure_required: "yes (if generative AI used beyond grammar/spelling)"
+ai_tools_declaration_format: |
+  Section title: Declaration of generative AI and AI-assisted technologies in the manuscript preparation process
+  Template: During the preparation of this work the author(s) used [NAME OF TOOL / SERVICE] in order to [REASON]. After using this tool/service, the author(s) reviewed and edited the content as needed and take(s) full responsibility for the content of the published article.
+ai_tools_declaration_location: "end of manuscript, immediately before References"
+
+# LaTeX template
+latex_template_url: "https://www.elsevier.com/authors/tools-and-resources/latex"
+latex_template_notes: "Use elsarticle.cls (CTAN); editable .tex or single-column .docx required (PDF not accepted as source)"
+
+# Editorial notes
+acceptance_rate: "[not specified publicly]"
+desk_rejection_rate: "[not specified publicly]"
+editorial_priorities: |
+  Focus on transportation-system implications of emerging technologies (not technology for its own sake).
+  Intellectual core is transportation planning/design/operation/control.
+  Quantitative methods from OR, CS, AI encouraged when tied to transportation outcomes.
+  Open science and large-scale datasets for transferability/benchmarking emphasized.
+typical_reviewers: "transportation systems, traffic assignment, ML-for-mobility researchers"
+desk_rejection_criteria: |
+  Weak transportation implication; pure tech demo without system decision impact;
+  better fit for TR-B (methodological) if no emerging-tech framing;
+  missing highlights / editable source / required declarations at upload.
